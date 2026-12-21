@@ -64,6 +64,10 @@ def log_warn(msg: str, *args) -> None:
     _log.warning(_redact(msg % args if args else msg))
 
 
+# Max new tickets per user per 10 minutes (admins exempt). 0 disables the limit.
+RATE_LIMIT_TICKETS = 10
+
+
 def load_admin_ids() -> set[int]:
     path = DATA / "admins.json"
     try:
@@ -320,7 +324,10 @@ class Bot(MessageHandlers):
                                          [[("🎫 查看进度", f"t:view:{existing['id']}")]]))
             return
 
-        if self.store.count_recent_tickets(user_id, minutes=10) >= 3:
+        # Rate limit: admins are exempt (testing/operations); the public cap is
+        # generous and only stops flooding. Set RATE_LIMIT_TICKETS = 0 to disable.
+        if (RATE_LIMIT_TICKETS > 0 and not self.is_admin(user_id)
+                and self.store.count_recent_tickets(user_id, minutes=10) >= RATE_LIMIT_TICKETS):
             if in_group:
                 self.tg.send_message(
                     chat_id,
@@ -330,7 +337,7 @@ class Bot(MessageHandlers):
             else:
                 self.tg.send_message(
                     chat_id,
-                    "你最近 10 分钟已提交了 3 个工单，先等处理人员看一下 🙏\n"
+                    f"你最近 10 分钟已提交了 {RATE_LIMIT_TICKETS} 个工单，先等处理人员看一下 🙏\n"
                     "同一问题的新截图或补充，请打开对应工单点「补充信息」发给我，这样不会重复建单。",
                     reply_markup=self.main_menu(),
                 )
