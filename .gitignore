@@ -1,0 +1,8 @@
+data/*
+!data/admins.example.json
+__pycache__/
+*.pyc
+*.db
+*.db-wal
+*.db-shm
+*.log

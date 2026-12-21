@@ -1,0 +1,6 @@
+[Unit]
+Description=Crave Saga X bot heartbeat watchdog
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 __BASE__/watchdog.py

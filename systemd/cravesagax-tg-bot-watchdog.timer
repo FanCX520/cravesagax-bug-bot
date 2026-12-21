@@ -1,0 +1,10 @@
+[Unit]
+Description=Run Crave Saga X bot watchdog every minute
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=1min
+Unit=cravesagax-tg-bot-watchdog.service
+
+[Install]
+WantedBy=timers.target
