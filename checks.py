@@ -16,10 +16,7 @@ _CACHE: dict = {"ts": 0.0, "result": None}
 _CACHE_TTL = 60.0
 
 
-def check_site(url: str = SITE_URL, timeout: float = 4.0) -> dict:
-    now = time.time()
-    if _CACHE["result"] is not None and now - _CACHE["ts"] < _CACHE_TTL:
-        return dict(_CACHE["result"])
+def _probe(url: str, timeout: float) -> dict:
     started = time.time()
     result = {"url": url, "ok": False, "status_code": 0, "latency_ms": 0, "error": ""}
     request = urllib.request.Request(
@@ -37,6 +34,18 @@ def check_site(url: str = SITE_URL, timeout: float = 4.0) -> dict:
     except Exception as exc:
         result["error"] = f"{type(exc).__name__}: {exc}"[:200]
     result["latency_ms"] = int((time.time() - started) * 1000)
+    return result
+
+
+def check_site(url: str = SITE_URL, timeout: float = 4.0) -> dict:
+    now = time.time()
+    if _CACHE["result"] is not None and now - _CACHE["ts"] < _CACHE_TTL:
+        return dict(_CACHE["result"])
+    result = _probe(url, timeout)
+    if not result["ok"] and result["status_code"] == 0:
+        # One retry on network-level failure: a single timeout through
+        # the egress proxy must not declare the site down (false P0).
+        result = _probe(url, timeout)
     _CACHE["ts"] = now
     _CACHE["result"] = dict(result)
     return result

@@ -28,12 +28,14 @@ class GroupFlowTests(unittest.TestCase):
         self.bot = bot_module.Bot()
         self.bot.tg = FakeTg()
         self.bot.bot_username = "withkemo_avabot"
+        self._orig_check_site = bot_module.checks.check_site
         bot_module.checks.check_site = lambda: {
             "ok": True, "status_code": 200, "latency_ms": 12,
             "error": "", "url": "https://saga.slayyou.cv/",
         }
 
     def tearDown(self):
+        bot_module.checks.check_site = self._orig_check_site
         self.tmp.cleanup()
 
     def test_plain_group_message_ignored_and_not_stored(self):
@@ -123,3 +125,28 @@ class AnalyzerLocateTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SiteCheckRetryTests(unittest.TestCase):
+    def test_timeout_retries_once_before_declaring_down(self):
+        import checks
+        calls = {"n": 0}
+
+        def flaky_probe(url, timeout):
+            calls["n"] += 1
+            if calls["n"] == 1:
+                return {"url": url, "ok": False, "status_code": 0,
+                        "latency_ms": 4000, "error": "URLError: timed out"}
+            return {"url": url, "ok": True, "status_code": 200,
+                    "latency_ms": 300, "error": ""}
+
+        original = checks._probe
+        checks._probe = flaky_probe
+        checks._CACHE["result"] = None
+        try:
+            result = checks.check_site()
+        finally:
+            checks._probe = original
+            checks._CACHE["result"] = None
+        self.assertTrue(result["ok"])
+        self.assertEqual(calls["n"], 2)

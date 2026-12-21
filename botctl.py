@@ -12,6 +12,7 @@ Commands:
     botctl.py note <CSX-code> <text>        internal verification note
     botctl.py reply <CSX-code> <text>       private reply to reporter
     botctl.py status <CSX-code> <status>    change status + notify reporter
+    botctl.py severity <CSX-code> <P0-P3>   adjust severity after re-check
     botctl.py check-site                    saga site reachability check
 """
 
@@ -25,6 +26,7 @@ BASE = Path(__file__).resolve().parent
 sys.path.insert(0, str(BASE))
 
 import checks
+from analyzer import SEVERITIES
 from store import STATUSES, Store
 
 STATUS_NOTES = {
@@ -74,7 +76,7 @@ def main() -> int:
             }, ensure_ascii=False))
         return 0
 
-    if command in ("show", "note", "reply", "status"):
+    if command in ("show", "note", "reply", "status", "severity"):
         if len(args) < 2:
             print(f"usage: botctl.py {command} <CSX-code> ...", file=sys.stderr)
             return 2
@@ -110,6 +112,17 @@ def main() -> int:
                 ticket["user_id"], ticket["id"],
                 f"💬 处理人员回复了你的工单 {ticket['code']}：\n\n{text[:1500]}")
             print(f"reply queued for {ticket['code']} reporter")
+            return 0
+        if command == "severity":
+            if len(args) < 3 or args[2] not in SEVERITIES:
+                print("severity must be one of: " + ", ".join(SEVERITIES), file=sys.stderr)
+                return 2
+            with store._lock, store._conn:
+                store._conn.execute(
+                    "UPDATE tickets SET severity=? WHERE id=?", (args[2], ticket["id"]))
+            store.add_event(ticket["id"], "muse", "severity",
+                            f"严重度调整为 {args[2]}（{SEVERITIES[args[2]]}）")
+            print(f"{ticket['code']} severity -> {args[2]}")
             return 0
         if command == "status":
             if len(args) < 3 or args[2] not in STATUSES:

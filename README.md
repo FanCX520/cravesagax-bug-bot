@@ -60,7 +60,7 @@ sudo bash install.sh
 - `botctl.py` — 运维/核查通道（list/show/note/reply/status/check-site）
 - `watchdog.py` — 心跳看门狗（心跳超时重启服务）
 - `systemd/` — 服务与定时器单元；`install.sh` 幂等安装（自动替换安装路径）
-- `tests/` — 单元与流程测试（28 项）
+- `tests/` — 单元与流程测试（29 项）
 
 ## 用户指令
 
