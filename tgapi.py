@@ -130,7 +130,16 @@ class TgClient:
             params["reply_markup"] = reply_markup
         if reply_to:
             params["reply_parameters"] = {"message_id": reply_to}
-        return self.call("sendMessage", params)
+        try:
+            return self.call("sendMessage", params)
+        except TgError as exc:
+            # The message being replied to may have been deleted while the
+            # bot was offline; resend without the reply reference instead
+            # of dropping the ack entirely.
+            if reply_to and "message to be replied not found" in exc.description:
+                params.pop("reply_parameters", None)
+                return self.call("sendMessage", params)
+            raise
 
     def edit_message_text(self, chat_id: int, message_id: int, text: str,
                           reply_markup: dict | None = None) -> dict:

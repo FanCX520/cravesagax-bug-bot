@@ -36,5 +36,34 @@ class TgUrlTests(unittest.TestCase):
             tgapi.dynamic_credential_entry = original
 
 
+class SendMessageReplyFallbackTests(unittest.TestCase):
+    def test_deleted_reply_target_resends_without_reply(self):
+        client = tgapi.TgClient()
+        calls = []
+
+        def fake_call(method, params=None, timeout=30):
+            calls.append(dict(params or {}))
+            if len(calls) == 1:
+                raise tgapi.TgError(method, "Bad Request: message to be replied not found", 400)
+            return {"message_id": 42}
+
+        client.call = fake_call
+        result = client.send_message(123, "hi", reply_to=999)
+        self.assertEqual(result["message_id"], 42)
+        self.assertEqual(len(calls), 2)
+        self.assertIn("reply_parameters", calls[0])
+        self.assertNotIn("reply_parameters", calls[1])
+
+    def test_other_errors_still_raise(self):
+        client = tgapi.TgClient()
+
+        def fake_call(method, params=None, timeout=30):
+            raise tgapi.TgError(method, "Bad Request: chat not found", 400)
+
+        client.call = fake_call
+        with self.assertRaises(tgapi.TgError):
+            client.send_message(123, "hi", reply_to=999)
+
+
 if __name__ == "__main__":
     unittest.main()
